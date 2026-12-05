@@ -35,18 +35,31 @@ export default async (req) => {
     const rawVideos = videosTab.videos || [];
 
     const items = rawVideos
-      .filter((v) => v.id || v.video_id)
       .map((v) => {
-        const id = v.id || v.video_id;
+        const id = v.id || v.video_id || v.content_id;
+        if (!id || !/^[a-zA-Z0-9_-]{11}$/.test(id)) return null;
+
+        const title =
+          v.title?.text ||
+          v.metadata?.title?.text ||
+          (typeof v.title === 'string' ? v.title : '') ||
+          'Untitled';
+
+        const thumbnail =
+          v.thumbnails?.[0]?.url ||
+          v.content_image?.image?.[0]?.url ||
+          `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+
         return {
           url: `/watch?v=${id}`,
-          title: v.title?.text || v.title?.toString?.() || 'Untitled',
+          title,
           uploaderName: channelName,
           uploaderUrl: `/channel/${channelId}`,
-          thumbnail: v.thumbnails?.[0]?.url || `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+          thumbnail,
           duration: v.duration?.seconds || 0
         };
-      });
+      })
+      .filter(Boolean);
 
     return new Response(JSON.stringify({ name: channelName, items }), { status: 200, headers });
   } catch (err) {
