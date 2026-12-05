@@ -22,6 +22,7 @@ export default async (req) => {
 
   const url = new URL(req.url);
   const channelId = (url.searchParams.get('id') || '').trim();
+  const page = Math.min(10, Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1));
 
   if (!channelId) {
     return new Response(JSON.stringify({ error: 'Missing channel id parameter' }), { status: 400, headers });
@@ -30,9 +31,16 @@ export default async (req) => {
   try {
     const yt = await getYT();
     const channel = await yt.getChannel(channelId);
-    const videosTab = await channel.getVideos();
     const channelName = channel.metadata?.title || 'Channel';
-    const rawVideos = videosTab.videos || [];
+    let current = await channel.getVideos();
+
+    for (let p = 1; p < page; p++) {
+      if (!current.has_continuation) break;
+      current = await current.getContinuation();
+    }
+
+    const hasMore = Boolean(current.has_continuation);
+    const rawVideos = current.videos || [];
 
     const items = rawVideos
       .map((v) => {
@@ -61,7 +69,7 @@ export default async (req) => {
       })
       .filter(Boolean);
 
-    return new Response(JSON.stringify({ name: channelName, items }), { status: 200, headers });
+    return new Response(JSON.stringify({ name: channelName, items, page, hasMore }), { status: 200, headers });
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message || 'Failed to load channel' }), { status: 500, headers });
   }
