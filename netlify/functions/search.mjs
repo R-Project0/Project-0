@@ -39,10 +39,12 @@ export default async (req) => {
         .filter((s) => s.id || s.video_id)
         .map((s) => {
           const id = s.id || s.video_id;
+          const channelId = s.artists?.[0]?.channel_id || s.author?.id || '';
           return {
             url: `/watch?v=${id}`,
             title: s.title?.text || s.title || 'Untitled',
             uploaderName: s.artists?.map((a) => a.name).join(', ') || s.author?.name || 'YouTube Music',
+            uploaderUrl: channelId ? `/channel/${channelId}` : '',
             thumbnail: s.thumbnails?.[0]?.url || `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
             duration: s.duration?.seconds || 0
           };
@@ -54,10 +56,12 @@ export default async (req) => {
         .filter((v) => v.id || v.video_id)
         .map((v) => {
           const id = v.id || v.video_id;
+          const channelId = v.author?.id || '';
           return {
             url: `/watch?v=${id}`,
             title: v.title?.text || v.title?.toString?.() || 'Untitled',
             uploaderName: v.author?.name || 'YouTube Channel',
+            uploaderUrl: channelId ? `/channel/${channelId}` : '',
             thumbnail: v.thumbnails?.[0]?.url || `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
             duration: v.duration?.seconds || 0
           };
