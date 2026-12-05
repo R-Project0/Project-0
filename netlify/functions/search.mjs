@@ -23,6 +23,7 @@ export default async (req) => {
   const url = new URL(req.url);
   const query = (url.searchParams.get('q') || '').trim();
   const filter = url.searchParams.get('filter') || 'videos';
+  const page = Math.min(10, Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1));
 
   if (!query) {
     return new Response(JSON.stringify({ error: 'Missing query parameter q' }), { status: 400, headers });
@@ -31,10 +32,16 @@ export default async (req) => {
   try {
     const yt = await getYT();
     let items = [];
+    let hasMore = false;
 
     if (filter === 'music_songs') {
-      const musicSearch = await yt.music.search(query, { type: 'song' });
-      const songs = musicSearch.songs?.contents || musicSearch.results || [];
+      let current = await yt.music.search(query, { type: 'song' });
+      for (let p = 1; p < page; p++) {
+        if (!current.has_continuation) break;
+        current = await current.getContinuation();
+      }
+      hasMore = Boolean(current.has_continuation);
+      const songs = current.songs?.contents || current.results || [];
       items = songs
         .filter((s) => s.id || s.video_id)
         .map((s) => {
@@ -50,8 +57,13 @@ export default async (req) => {
           };
         });
     } else {
-      const search = await yt.search(query, { type: 'video' });
-      const rawList = (search.videos && search.videos.length > 0) ? search.videos : (search.results || []);
+      let current = await yt.search(query, { type: 'video' });
+      for (let p = 1; p < page; p++) {
+        if (!current.has_continuation) break;
+        current = await current.getContinuation();
+      }
+      hasMore = Boolean(current.has_continuation);
+      const rawList = (current.videos && current.videos.length > 0) ? current.videos : (current.results || []);
       items = rawList
         .filter((v) => v.id || v.video_id)
         .map((v) => {
@@ -68,7 +80,7 @@ export default async (req) => {
         });
     }
 
-    return new Response(JSON.stringify({ items }), { status: 200, headers });
+    return new Response(JSON.stringify({ items, page, hasMore }), { status: 200, headers });
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message || 'Search failed' }), { status: 500, headers });
   }
