@@ -6,3 +6,8 @@
   from = "/search"
   to = "/.netlify/functions/search"
   status = 200
+
+[[redirects]]
+  from = "/channel"
+  to = "/.netlify/functions/channel"
+  status = 200
