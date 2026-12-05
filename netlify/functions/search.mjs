@@ -4,7 +4,7 @@ let ytInstance = null;
 
 async function getYT() {
   if (!ytInstance) {
-    ytInstance = await Innertube.create();
+    ytInstance = await Innertube.create({ generate_session_locally: true });
   }
   return ytInstance;
 }
@@ -34,28 +34,34 @@ export default async (req) => {
 
     if (filter === 'music_songs') {
       const musicSearch = await yt.music.search(query, { type: 'song' });
-      const songs = musicSearch.results || [];
+      const songs = musicSearch.songs?.contents || musicSearch.results || [];
       items = songs
-        .filter((s) => s.id)
-        .map((s) => ({
-          url: `/watch?v=${s.id}`,
-          title: s.title || 'Untitled',
-          uploaderName: s.artists?.map((a) => a.name).join(', ') || 'YouTube Music',
-          thumbnail: s.thumbnails?.[0]?.url || `https://i.ytimg.com/vi/${s.id}/mqdefault.jpg`,
-          duration: s.duration?.seconds || 0
-        }));
+        .filter((s) => s.id || s.video_id)
+        .map((s) => {
+          const id = s.id || s.video_id;
+          return {
+            url: `/watch?v=${id}`,
+            title: s.title?.text || s.title || 'Untitled',
+            uploaderName: s.artists?.map((a) => a.name).join(', ') || s.author?.name || 'YouTube Music',
+            thumbnail: s.thumbnails?.[0]?.url || `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+            duration: s.duration?.seconds || 0
+          };
+        });
     } else {
       const search = await yt.search(query, { type: 'video' });
-      const videos = search.videos || [];
-      items = videos
-        .filter((v) => v.id)
-        .map((v) => ({
-          url: `/watch?v=${v.id}`,
-          title: v.title?.text || 'Untitled',
-          uploaderName: v.author?.name || 'YouTube Channel',
-          thumbnail: v.thumbnails?.[0]?.url || `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`,
-          duration: v.duration?.seconds || 0
-        }));
+      const rawList = (search.videos && search.videos.length > 0) ? search.videos : (search.results || []);
+      items = rawList
+        .filter((v) => v.id || v.video_id)
+        .map((v) => {
+          const id = v.id || v.video_id;
+          return {
+            url: `/watch?v=${id}`,
+            title: v.title?.text || v.title?.toString?.() || 'Untitled',
+            uploaderName: v.author?.name || 'YouTube Channel',
+            thumbnail: v.thumbnails?.[0]?.url || `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+            duration: v.duration?.seconds || 0
+          };
+        });
     }
 
     return new Response(JSON.stringify({ items }), { status: 200, headers });
